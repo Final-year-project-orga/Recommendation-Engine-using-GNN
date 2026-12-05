@@ -1,38 +1,106 @@
+"""Master inference recommender interface for Person 4 integration.
 
-from typing import List, Tuple
+Exposes a clean API:
+    recommender = Recommender()
+    recommendations = recommender.recommend(
+        user_id="U0",
+        top_k=10,
+        user_preferences={"genres": ["Action", "RPG"]}
+    )
+"""
 
-from reccomendation_engine.inference.model_loader import ModelLoader
+import logging
+from typing import List, Dict, Any, Optional
+
+from reccomendation_engine.candidate_generation.retrieval import CandidateRetriever
 from reccomendation_engine.candidate_generation.candidate_generator import get_candidates
+from reccomendation_engine.filtering.game_filter import GameFilterPipeline
 from reccomendation_engine.ranking.ranker import Ranker
+from reccomendation_engine.database.inventory_service import get_available_items
+
+logger = logging.getLogger(__name__)
 
 
 class Recommender:
-    def __init__(self, embedding_dir: str = "reccomendation_engine/exported_embedding"):
-        loader = ModelLoader(embedding_dir)
-        self.artifacts = loader.load()
-        self.ranker = Ranker()
+    """Master recommendation pipeline orchestrator (Person 3)."""
 
-    def get_recommendations(self, user_id: str, top_k: int = 10) -> List[Tuple[str, float]]:
-        if user_id not in self.artifacts.user_id_to_idx:
-            return []
+    def __init__(
+        self,
+        embedding_dir: str = "reccomendation_engine/embeddings/exported",
+        config_path: str = "reccomendation_engine/config/recommendation_config.yaml"
+    ):
+        self.embedding_dir = embedding_dir
+        self.config_path = config_path
+        self.retriever = CandidateRetriever(embedding_dir=embedding_dir, config_path=config_path)
+        self.artifacts = self.retriever.artifacts
+        self.filter_pipeline = GameFilterPipeline(config_path=config_path)
+        self.ranker = Ranker(config_path=config_path)
 
-        user_idx = self.artifacts.user_id_to_idx[user_id]
-        user_vector = self.artifacts.user_embeddings[user_idx]
+    def recommend(
+        self,
+        user_id: str,
+        top_k: int = 10,
+        user_preferences: Optional[Dict[str, Any]] = None,
+        owned_game_ids: Optional[set] = None,
+        completed_game_ids: Optional[set] = None,
+        dismissed_game_ids: Optional[set] = None,
+        user_platforms: Optional[List[str]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Generate top-K personalized game recommendations for a user.
 
-        # Ask for more candidates than top_k, since inventory filtering
-        # (out-of-stock items) may drop some before ranking narrows to top_k.
-        candidates = get_candidates(user_vector, top_k=max(top_k * 2, top_k), filters=None)
+        Pipeline:
+            User ID -> Load User Embedding -> Retrieve Candidates ->
+            Apply Filters -> Score & Rank -> Diversify -> Return Top-K
+        """
+        # 1. Retrieve initial candidate pool (larger than top_k to account for filtering)
+        pool_size = max(top_k * 5, 50)
+        candidates = self.retriever.retrieve_candidates(user_id=user_id, top_k=pool_size)
 
         if not candidates:
+            logger.warning(f"No candidates found for user_id '{user_id}'. User may be unknown.")
             return []
 
-        ranked = self.ranker.get_top_n(candidates, n=top_k)
+        # 2. Enrich candidate metadata (genres, ratings, platforms, stock, price, etc.)
+        item_ids = [c["game_id"] for c in candidates]
+        try:
+            available_items = get_available_items(item_ids)
+        except Exception as e:
+            logger.warning(f"Database inventory lookup failed ({e}). Proceeding with retrieval metadata only.")
+            available_items = {}
 
-        # Person 3's product dicts use "item_id" as the key (from Postgres),
-        # not "product_id" -- confirm this matches what the API layer expects.
-        return [(item["item_id"], item["final_score"]) for item in ranked]
+        enriched_candidates = []
+        for cand in candidates:
+            gid = cand["game_id"]
+            meta = available_items.get(gid, {})
+            merged = {**cand, **meta}
+            merged.setdefault("name", f"Game {gid}")
+            merged.setdefault("genres", meta.get("category") or ["Action"])
+            merged.setdefault("rating", meta.get("rating", 4.5))
+            enriched_candidates.append(merged)
+
+        # 3. Apply Filters (Owned, Platform, Business rules)
+        filtered_candidates = self.filter_pipeline.apply_filters(
+            candidates=enriched_candidates,
+            owned_game_ids=owned_game_ids,
+            completed_game_ids=completed_game_ids,
+            dismissed_game_ids=dismissed_game_ids,
+            user_platforms=user_platforms,
+        )
+
+        if not filtered_candidates:
+            logger.info(f"All candidates filtered out for user_id '{user_id}'.")
+            return []
+
+        # 4. Score, Rank, and Optimize Diversity
+        ranked_recommendations = self.ranker.rank_and_diversify(
+            candidates=filtered_candidates,
+            user_preferences=user_preferences,
+            top_k=top_k
+        )
+
+        return ranked_recommendations
 
 
 if __name__ == "__main__":
     rec = Recommender()
-    print(rec.get_recommendations("U0", top_k=5))
+    print(rec.recommend(user_id="U0", top_k=5))

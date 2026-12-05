@@ -1,0 +1,32 @@
+# Person 1: Data Preprocessing and Graph Construction Configuration
+# Multi-Behavioral Game Recommendation System
+
+dataset:
+  name: "game_recommendation_dataset"
+  raw_data_dir: "reccomendation_engine/data/raw"
+  processed_data_dir: "reccomendation_engine/data/processed"
+
+behaviors:
+  - view
+  - click
+  - wishlist
+  - play
+  - complete
+
+split:
+  method: "chronological" # "chronological" or "random"
+  train_ratio: 0.8
+  validation_ratio: 0.1
+  test_ratio: 0.1
+  random_seed: 42
+
+filtering:
+  min_user_interactions: 1
+  min_game_interactions: 1
+
+graph:
+  type: "bipartite"
+  directed: false
+  binary_edges: true
+  sparse_format: "csr"
+  global_indexing: true # users 0..U-1, games U..U+G-1

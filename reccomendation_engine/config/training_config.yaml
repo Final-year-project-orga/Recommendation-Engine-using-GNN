@@ -1,0 +1,51 @@
+# Multi-Behavioral Game Recommendation - Training Configuration
+# Person 2: GNN / ML Engineering
+
+training:
+  epochs: 100
+  learning_rate: 0.001
+  batch_size: 1024
+  regularization_weight: 1e-4
+
+  # Behavior-specific loss weights. These are configurable and do NOT
+  # assume that the "strongest" behavior must have the largest coefficient.
+  # All weights default to 1.0 (equal contribution); tune via validation.
+  behavior_loss_weights:
+    view: 1.0
+    click: 1.0
+    wishlist: 1.0
+    play: 1.0
+    complete: 1.0
+
+  early_stopping_patience: 10
+  random_seed: 42
+
+  # Validation metric used to select the best checkpoint: recall, ndcg, precision, hit_rate
+  validation_metric: recall
+
+  # Number of top-K recommendations for validation metrics
+  top_k: 10
+
+data:
+  # Person 1 supplies these paths at runtime; they are NOT hardcoded here.
+  # Leave empty unless a specific graph file is available.
+  graph_dir: null
+  train_interactions_file: null
+  val_interactions_file: null
+  test_interactions_file: null
+
+device:
+  # "cpu", "cuda", or "auto"
+  auto_select: true
+
+export:
+  # Directory where final embeddings + metadata are written (Person 3 consumes this)
+  embedding_dir: reccomendation_engine/embeddings/exported
+
+checkpoint:
+  # Directory for saved checkpoints
+  save_dir: models/checkpoints
+  # Keep only the best checkpoint (avoid unnecessary duplicates)
+  save_best_only: true
+  # Filename for the best checkpoint
+  best_filename: best_model.pt

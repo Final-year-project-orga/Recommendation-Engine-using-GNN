@@ -1,44 +1,45 @@
-import sys
-from pathlib import Path
-import torch
+"""Candidate generator interface for downstream recommendation pipeline."""
 
-sys.path.append(str(Path(__file__).resolve().parent.parent))
+import logging
+from typing import List, Dict, Any, Optional
+import numpy as np
 
-from chroma_client import ChromaDBClient
-from database.inventory_service import get_available_items
-from ranker import Ranker
+from reccomendation_engine.candidate_generation.retrieval import CandidateRetriever
 
+logger = logging.getLogger(__name__)
 
-db = ChromaDBClient()
-
-user_embeddings=torch.load("../exported_embedding/user_embeddings.pt",map_location="cpu")
-
-user_embeddings = (user_embeddings.cpu().detach().numpy())
-
-user_embedding = user_embeddings[0]
-
-results = db.query(user_embedding, top_k=10, filters = None)
+# Global singleton retriever instance for easy import
+_retriever: Optional[CandidateRetriever] = None
 
 
-candidates= results['ids'][0]
+def get_retriever() -> CandidateRetriever:
+    global _retriever
+    if _retriever is None:
+        _retriever = CandidateRetriever()
+    return _retriever
 
-available_products= get_available_items(candidates)
 
+def get_candidates(
+    user_vector_or_id: Any,
+    top_k: int = 100,
+    filters: Optional[Dict[str, Any]] = None
+) -> List[Dict[str, Any]]:
+    """Retrieve candidate games given either a user ID string or a direct embedding vector.
 
-candidate_ids = results["ids"][0]
-distances = results["distances"][0]
+    Args:
+        user_vector_or_id: str (user_id) or np.ndarray (user embedding)
+        top_k: number of candidates to retrieve
+        filters: optional metadata filters
 
-filtered_candidates = []
+    Returns:
+        List of candidate dictionaries containing game_id, gnn_similarity, distance.
+    """
+    retriever = get_retriever()
 
-for item_id, distance in zip(candidate_ids,distances):
-
-    if item_id in available_products:
-        product = available_products[item_id].copy()
-
-        product["distance"] = distance
-
-        filtered_candidates.append(product)
-
-r = Ranker()
-
-print("Final recommendations are: ", r.get_top_n(filtered_candidates,5))
+    if isinstance(user_vector_or_id, str):
+        return retriever.retrieve_candidates(user_id=user_vector_or_id, top_k=top_k)
+    elif isinstance(user_vector_or_id, np.ndarray):
+        # Direct vector query
+        return retriever.vector_index.retrieve(user_vector=user_vector_or_id, top_k=top_k, filters=filters)
+    else:
+        raise TypeError("user_vector_or_id must be a user_id string or numpy ndarray embedding.")

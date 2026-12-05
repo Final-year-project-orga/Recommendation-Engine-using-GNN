@@ -1,0 +1,44 @@
+# Person 3: Candidate Retrieval, Filtering, and Ranking Configuration
+# Multi-Behavioral Game Recommendation System
+
+retrieval:
+  # Backend: "in_memory" (PyTorch/NumPy exact search) or "qdrant" (Vector DB)
+  backend: in_memory
+  # Similarity metric: "cosine" or "dot_product"
+  similarity_metric: cosine
+  # Number of initial candidates to retrieve from vector space
+  candidate_pool_size: 100
+
+qdrant:
+  url: ${QDRANT_URL:http://localhost:6333}
+  api_key: ${QDRANT_API_KEY:null}
+  collection_name: game_embeddings
+  vector_dimension: 64
+  distance: Cosine
+
+filtering:
+  exclude_owned: true
+  exclude_completed: true
+  exclude_dismissed: true
+  platform_filtering_enabled: true
+  min_rating: 0.0
+  max_price: null # null means no price constraint
+  age_restriction: null
+
+ranking:
+  # Weighted scoring formula: Final Score = alpha*GNN + beta*Genre + gamma*Rating + delta*Popularity + epsilon*Recency
+  weights:
+    gnn_similarity: 0.50
+    genre_similarity: 0.20
+    rating_score: 0.15
+    popularity_score: 0.10
+    release_recency: 0.05
+
+diversity:
+  enabled: true
+  method: mmr # "mmr" (Maximum Marginal Relevance) or "genre_diversification"
+  lambda_param: 0.7 # MMR balance parameter (1.0 = pure relevance, 0.0 = pure diversity)
+  max_per_genre: 3
+
+recommendations:
+  default_top_k: 10

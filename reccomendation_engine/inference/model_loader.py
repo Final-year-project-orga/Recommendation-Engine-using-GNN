@@ -56,12 +56,12 @@ class ModelLoader:
             ) from e
 
         user_ids: List[str] = metadata.get("user_ids", [])
-        product_ids: List[str] = metadata.get("product_ids", [])
+        product_ids: List[str] = metadata.get("product_ids", []) or metadata.get("game_ids", [])
 
         if not user_ids or not product_ids:
             raise RuntimeError(
-                "Embedding metadata is missing 'user_ids' or 'product_ids'. "
-                "Check embedding_metadata.pt was generated correctly."
+                "Embedding metadata is missing 'user_ids', 'product_ids' or 'game_ids'. "
+                "Check metadata.json was generated correctly."
             )
 
         if len(user_ids) != user_emb.shape[0]:

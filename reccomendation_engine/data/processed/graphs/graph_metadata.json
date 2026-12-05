@@ -1,0 +1,21 @@
+{
+  "num_users": 50,
+  "num_games": 100,
+  "total_nodes": 150,
+  "behavior_names": [
+    "view",
+    "click",
+    "wishlist",
+    "play",
+    "complete"
+  ],
+  "matrix_dimensions": [
+    150,
+    150
+  ],
+  "graph_type": "bipartite",
+  "directed": false,
+  "binary_edges": true,
+  "sparse_format": "csr",
+  "normalized": false
+}

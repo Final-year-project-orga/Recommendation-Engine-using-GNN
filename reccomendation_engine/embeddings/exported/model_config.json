@@ -1,0 +1,12 @@
+{
+  "embedding_dim": 64,
+  "num_layers": 2,
+  "behavior_names": [
+    "view",
+    "click",
+    "wishlist",
+    "play",
+    "complete"
+  ],
+  "aggregation_method": "learnable_weights"
+}

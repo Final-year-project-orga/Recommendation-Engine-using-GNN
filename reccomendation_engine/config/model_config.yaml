@@ -1,0 +1,34 @@
+# Multi-Behavioral Game Recommendation - Model Configuration
+# Person 2: GNN / ML Engineering
+#
+# All hyperparameters that were previously hardcoded live here.
+# Person 1 supplies the graph (numbers of users/games and behavioral
+# adjacency matrices); those values are injected at runtime, not hardcoded.
+
+model:
+  # Embedding dimension for users and games
+  embedding_dim: 64
+
+  # Number of LightGCN propagation hops (K)
+  num_layers: 3
+
+  # Behavior names - must match the keys Person 1 uses in the graph pipeline
+  behavior_names:
+    - view
+    - click
+    - wishlist
+    - play
+    - complete
+
+  # Behavior aggregation method: "learnable_weights" (baseline) or "attention"
+  aggregation_method: learnable_weights
+
+  # Dropout is intentionally NOT used in standard LightGCN propagation.
+  # Only set if a future extension adds it.
+  dropout: 0.0
+
+  # Whether to share the same initial embeddings across all behavior branches
+  shared_initial_embeddings: true
+
+  # Device: "cpu" or "cuda" (auto-selected if "auto")
+  device: auto

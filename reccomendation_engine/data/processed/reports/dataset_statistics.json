@@ -1,0 +1,35 @@
+{
+  "num_users": 50,
+  "num_games": 100,
+  "total_raw_interactions": 2344,
+  "total_train_interactions": 1875,
+  "behavior_counts": {
+    "view": 848,
+    "click": 615,
+    "wishlist": 408,
+    "play": 347,
+    "complete": 126
+  },
+  "graph_statistics": {
+    "view": {
+      "num_edges": 682,
+      "density": 0.06062222222222222
+    },
+    "click": {
+      "num_edges": 479,
+      "density": 0.04257777777777778
+    },
+    "wishlist": {
+      "num_edges": 341,
+      "density": 0.03031111111111111
+    },
+    "play": {
+      "num_edges": 274,
+      "density": 0.024355555555555554
+    },
+    "complete": {
+      "num_edges": 99,
+      "density": 0.0088
+    }
+  }
+}
